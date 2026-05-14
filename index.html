@@ -1,0 +1,804 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Wie hoch stapelst du? | lager.team</title>
+<meta name="description" content="Ein Tap. Eine Palette. Wie hoch schaffst du den Turm, bevor er kippt? Spiel das Lager-Spiel und hol dein 24h-Angebot.">
+<link href="https://fonts.googleapis.com/css2?family=Roboto+Condensed:wght@300;400;700;900&family=Roboto+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#111111;
+  --surface:#1a1c1e;
+  --surface2:#222528;
+  --border:#2e3133;
+  --blue:#4c85d9;
+  --navy:#004b87;
+  --white:#f7f7f7;
+  --muted:#626262;
+  --good:#4caf72;
+  --warn:#e0a052;
+  --bad:#e05252;
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{overscroll-behavior:none;touch-action:manipulation;user-select:none}
+body{background:var(--bg);color:var(--white);font-family:'Roboto Condensed',sans-serif;min-height:100vh;overflow-x:hidden}
+
+header{display:flex;justify-content:space-between;align-items:center;padding:14px 24px;border-bottom:1px solid var(--border);position:sticky;top:0;background:var(--bg);z-index:50}
+.logo{font-weight:900;font-size:18px;letter-spacing:-0.01em;text-transform:lowercase}
+.logo span{color:var(--blue)}
+.head-tag{font-family:'Roboto Mono',monospace;font-size:10px;letter-spacing:.2em;color:var(--muted);text-transform:uppercase}
+@media(max-width:600px){.head-tag{display:none}}
+
+.intro{padding:24px 24px 16px;text-align:center;max-width:600px;margin:0 auto}
+.intro .kicker{font-family:'Roboto Mono',monospace;font-size:11px;letter-spacing:.3em;color:var(--blue);text-transform:uppercase;margin-bottom:10px}
+.intro h1{font-size:clamp(28px,5.5vw,52px);font-weight:900;line-height:.95;text-transform:uppercase;margin-bottom:10px}
+.intro h1 span{color:var(--blue)}
+.intro p{color:var(--muted);font-size:14px;line-height:1.6;max-width:440px;margin:0 auto}
+
+/* GAME AREA — vertical, mobile-first */
+.game-wrap{max-width:480px;margin:0 auto;padding:16px;position:relative}
+.canvas-box{background:#0d0e10;position:relative;border:1px solid var(--border);overflow:hidden;aspect-ratio:9/16;max-height:78vh}
+canvas{display:block;width:100%;height:100%;background:linear-gradient(180deg,#0d0e10 0%,#1a1c1e 100%);cursor:pointer;touch-action:none}
+.score-overlay{position:absolute;top:0;left:0;right:0;padding:16px 20px;pointer-events:none;display:flex;justify-content:space-between;align-items:flex-start}
+.score-block{background:rgba(17,17,17,.7);backdrop-filter:blur(4px);padding:8px 12px;border:1px solid var(--border)}
+.score-label{font-family:'Roboto Mono',monospace;font-size:9px;letter-spacing:.25em;color:var(--muted);text-transform:uppercase}
+.score-value{font-size:32px;font-weight:900;line-height:1;font-variant-numeric:tabular-nums;color:var(--white)}
+.score-value.center{text-align:center}
+.tap-prompt{position:absolute;bottom:32px;left:0;right:0;text-align:center;pointer-events:none;animation:bounce 1.4s ease-in-out infinite}
+@keyframes bounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+.tap-prompt span{display:inline-block;background:rgba(76,133,217,0.15);border:1px solid var(--blue);padding:10px 20px;font-family:'Roboto Condensed',sans-serif;font-size:13px;font-weight:900;text-transform:uppercase;letter-spacing:.15em;color:var(--blue)}
+.tap-prompt.hidden{display:none}
+
+/* START SCREEN */
+.start-screen{position:absolute;inset:0;background:rgba(13,14,16,.95);backdrop-filter:blur(8px);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:32px;text-align:center;z-index:10}
+.start-screen.hidden{display:none}
+.start-screen h2{font-size:32px;font-weight:900;text-transform:uppercase;margin-bottom:14px;line-height:1}
+.start-screen h2 span{color:var(--blue);display:block}
+.start-screen .how-to{display:flex;flex-direction:column;gap:8px;margin-bottom:28px;max-width:280px}
+.start-screen .how-to div{display:flex;gap:10px;align-items:center;color:var(--muted);font-size:13px;text-align:left}
+.start-screen .how-to .num{width:24px;height:24px;border:1px solid var(--blue);color:var(--blue);font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-family:'Roboto Mono',monospace;font-size:11px}
+.btn{padding:14px 28px;background:transparent;color:var(--white);border:1px solid var(--border);font-family:'Roboto Condensed',sans-serif;font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;cursor:pointer;transition:all .2s}
+.btn:hover{border-color:var(--blue);color:var(--blue)}
+.btn.primary{background:var(--navy);border-color:var(--navy);color:#fff}
+.btn.primary:hover{background:var(--blue);border-color:var(--blue)}
+.btn.big{padding:18px 36px;font-size:15px}
+
+/* RESULT OVERLAY */
+.result-overlay{position:absolute;inset:0;background:rgba(13,14,16,.94);backdrop-filter:blur(8px);display:none;flex-direction:column;align-items:center;justify-content:center;padding:32px;text-align:center;z-index:10}
+.result-overlay.show{display:flex}
+.result-overlay .badge{display:inline-block;font-family:'Roboto Mono',monospace;font-size:10px;letter-spacing:.3em;text-transform:uppercase;padding:5px 10px;border:1px solid;margin-bottom:12px}
+.result-overlay .badge.win{color:var(--good);border-color:var(--good)}
+.result-overlay .badge.fail{color:var(--warn);border-color:var(--warn)}
+.result-overlay .big-score{font-size:72px;font-weight:900;line-height:1;margin-bottom:6px;color:var(--blue);font-variant-numeric:tabular-nums}
+.result-overlay .big-score small{font-size:18px;font-weight:400;color:var(--muted);margin-left:6px;letter-spacing:.05em}
+.result-overlay h3{font-size:24px;font-weight:900;text-transform:uppercase;margin-bottom:10px;line-height:1.05}
+.result-overlay p{color:var(--muted);font-size:13px;line-height:1.6;max-width:300px;margin-bottom:20px}
+.result-overlay .actions{display:flex;flex-direction:column;gap:8px;width:100%;max-width:260px}
+
+/* LEAD SECTION */
+.result-section{max-width:760px;margin:32px auto 0;padding:40px 24px;background:var(--surface);border-top:3px solid var(--blue);display:none}
+.result-section.show{display:block}
+.result-section h2{font-size:clamp(26px,4vw,38px);font-weight:900;line-height:1;text-transform:uppercase;margin-bottom:12px}
+.result-section h2 span{color:var(--blue)}
+.result-section .lead{color:var(--muted);font-size:14px;line-height:1.7;max-width:480px;margin-bottom:28px}
+.result-grid{display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:start}
+@media(max-width:720px){.result-grid{grid-template-columns:1fr}}
+.score-card{background:var(--bg);padding:24px;border:1px solid var(--border)}
+.score-row{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--border)}
+.score-row:last-child{border:0}
+.score-row .lbl{font-size:11px;color:var(--muted);letter-spacing:.1em;text-transform:uppercase;font-family:'Roboto Mono',monospace}
+.score-row .val{font-size:17px;font-weight:700}
+.score-row .val.hi{color:var(--blue)}
+.score-row .val.good{color:var(--good)}
+.score-row .val.warn{color:var(--warn)}
+
+form{display:flex;flex-direction:column;gap:10px}
+form label{font-family:'Roboto Mono',monospace;font-size:10px;letter-spacing:.2em;color:var(--muted);text-transform:uppercase}
+form input,form select{background:var(--bg);border:1px solid var(--border);color:var(--white);padding:11px 13px;font-family:'Roboto Condensed',sans-serif;font-size:14px;outline:none;transition:border-color .2s}
+form input:focus,form select:focus{border-color:var(--blue)}
+form .field{display:flex;flex-direction:column;gap:5px}
+form .row{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.consent{display:flex;gap:8px;align-items:flex-start;font-size:11px;color:var(--muted);line-height:1.5}
+.consent input{width:16px;height:16px;flex-shrink:0;accent-color:var(--blue);padding:0;margin-top:1px}
+.consent a{color:var(--blue);text-decoration:none}
+.submit{background:var(--navy);color:#fff;border:0;padding:13px 16px;font-family:'Roboto Condensed',sans-serif;font-size:13px;font-weight:900;text-transform:uppercase;letter-spacing:.1em;cursor:pointer;transition:background .2s;margin-top:6px}
+.submit:hover{background:var(--blue)}
+.submit:disabled{opacity:.5;cursor:not-allowed}
+.fineprint{font-size:10px;color:var(--muted);line-height:1.5;margin-top:3px}
+.success{background:var(--bg);padding:24px;border:1px solid var(--good);display:none}
+.success.show{display:block}
+.success h3{font-size:18px;font-weight:900;text-transform:uppercase;margin-bottom:6px;color:var(--good)}
+.success p{color:var(--muted);font-size:13px;line-height:1.6}
+.err{color:var(--bad);font-size:11px;margin-top:3px;display:none}
+.err.show{display:block}
+
+footer{max-width:760px;margin:32px auto 0;padding:24px;border-top:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px}
+footer .small{font-family:'Roboto Mono',monospace;font-size:10px;letter-spacing:.2em;color:var(--muted);text-transform:uppercase}
+footer a{color:var(--blue);text-decoration:none}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">lager<span>.team</span></div>
+  <div class="head-tag">mehr-platz-im-lager.de</div>
+</header>
+
+<section class="intro">
+  <div class="kicker">Wie hoch schaffst du's?</div>
+  <h1>Stapel die Paletten <span>perfekt.</span></h1>
+  <p>Eine Palette schwingt von oben. Tippe im richtigen Moment. So sieht Lagerlogistik aus, wenn niemand sie geplant hat.</p>
+</section>
+
+<div class="game-wrap">
+  <div class="canvas-box" id="canvas-box">
+    <canvas id="game"></canvas>
+
+    <div class="score-overlay" id="score-overlay" style="display:none">
+      <div class="score-block">
+        <div class="score-label">Höhe</div>
+        <div class="score-value"><span id="hud-height">0</span><small style="font-size:13px;color:var(--muted);font-weight:400;margin-left:3px">Pal.</small></div>
+      </div>
+      <div class="score-block">
+        <div class="score-label">Perfekt</div>
+        <div class="score-value" style="color:var(--good)" id="hud-perfect">0</div>
+      </div>
+    </div>
+
+    <div class="tap-prompt hidden" id="tap-prompt">
+      <span>👆 Tippe um zu droppen</span>
+    </div>
+
+    <!-- START SCREEN -->
+    <div class="start-screen" id="start-screen">
+      <h2>Wie hoch<span>schaffst du's?</span></h2>
+      <div class="how-to">
+        <div><div class="num">1</div><span>Palette schwingt oben hin und her</span></div>
+        <div><div class="num">2</div><span>Tippe um sie zu droppen</span></div>
+        <div><div class="num">3</div><span>Überhang fällt ab. Bleib präzise.</span></div>
+      </div>
+      <button class="btn primary big" id="btn-start">Los geht's →</button>
+    </div>
+
+    <!-- RESULT -->
+    <div class="result-overlay" id="result-overlay">
+      <div class="badge fail" id="result-badge">Realität-Check</div>
+      <div class="big-score"><span id="result-height">0</span><small>Paletten</small></div>
+      <h3 id="result-title">Nicht schlecht!</h3>
+      <p id="result-text">Dein Lager-Turm hatte 12 Paletten. Stabil bauen ist ein Handwerk.</p>
+      <div class="actions">
+        <button class="btn primary" id="btn-leadgen">Echtes Angebot in 24h →</button>
+        <button class="btn" id="btn-retry">Nochmal versuchen</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<section class="result-section" id="leadgen">
+  <h2 id="leadgen-title">In einem gut geplanten Lager <span>wird nicht jongliert.</span></h2>
+  <p class="lead" id="leadgen-lead">Keine schwingenden Paletten. Kein Hoffen, dass es passt. Kein Wackel-Turm, der jeden Moment kippen kann. Strukturiert. Sicher. Ohne Umwege. Genau dafür sind wir da: Wir planen dein Lager in 3D, montieren bundesweit und prüfen nach DIN EN 15635. Schick uns deine Eckdaten — Angebot in 24 Stunden.</p>
+
+  <div class="result-grid">
+    <div class="score-card">
+      <div class="score-row"><span class="lbl">Dein Highscore</span><span class="val hi"><span id="r-height">0</span> Paletten</span></div>
+      <div class="score-row"><span class="lbl">Perfekte Stacks</span><span class="val good"><span id="r-perfect">0</span></span></div>
+      <div class="score-row"><span class="lbl">Versuche</span><span class="val"><span id="r-attempts">1</span></span></div>
+      <div class="score-row"><span class="lbl">Regalprüfung lager.team</span><span class="val good">DIN EN 15635</span></div>
+      <div class="score-row"><span class="lbl">Angebot</span><span class="val good">In 24h</span></div>
+    </div>
+
+    <div>
+      <form id="lead-form">
+        <div class="field"><label for="f-name">Name</label><input type="text" id="f-name" required></div>
+        <div class="row">
+          <div class="field"><label for="f-email">E-Mail</label><input type="email" id="f-email" required></div>
+          <div class="field"><label for="f-phone">Telefon / WhatsApp</label><input type="tel" id="f-phone"></div>
+        </div>
+        <div class="row">
+          <div class="field"><label for="f-sqm">Lagerfläche (m²)</label><input type="number" id="f-sqm" min="10" placeholder="z.B. 350"></div>
+          <div class="field"><label for="f-type">Branche</label>
+            <select id="f-type">
+              <option>Produktion</option>
+              <option>Logistik / Spedition</option>
+              <option>E-Commerce / Handel</option>
+              <option>Handwerk</option>
+              <option>Sonstiges</option>
+            </select>
+          </div>
+        </div>
+        <label class="consent">
+          <input type="checkbox" id="f-consent" required>
+          <span>Ich stimme der <a href="https://lager-team.de/datenschutz" target="_blank">Datenschutzerklärung</a> zu.</span>
+        </label>
+        <button class="submit" type="submit" id="submit-btn">Mein 3D-Konzept in 24h anfordern</button>
+        <div class="err" id="form-err">Etwas ist schiefgelaufen. Schreib uns direkt: kontakt@lager-team.de</div>
+        <p class="fineprint">Keine Newsletter, kein Spam — nur dein Angebot.</p>
+      </form>
+
+      <div class="success" id="success">
+        <h3>✓ Wir melden uns in 24h</h3>
+        <p>Deine Anfrage ist angekommen. Bei Eile: WhatsApp an <b style="color:var(--blue)">+49 …</b></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="small">© lager.team · Hövelhof · <a href="https://lager-team.de">lager-team.de</a></div>
+  <div class="small">v0.5 · Tower</div>
+</footer>
+
+<script>
+/* ============================================================
+   STACK THE PALLETS — v0.5
+   Dumb-ad mechanic: swing → tap → drop → overhang snaps off
+   ============================================================ */
+
+const WEBHOOK_URL = '';
+const COLORS = ['#4c85d9','#7ab3ff','#3f6db0','#004b87','#5ea0e8','#2d5a96','#6098dd'];
+
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+
+/* ============================================================
+   STATE
+   ============================================================ */
+let W = 0, H = 0; // canvas display dimensions
+let stack = [];   // placed pallets: {x, width, color, y, isBase}
+let swingingPallet = null; // {x, width, color, dir, speed}
+let fallingChunks = [];    // chopped-off pieces: {x, y, width, color, vx, vy, rot, rotSpeed}
+let collapsingStack = false; // when tower topples — stack pieces become falling
+let cameraOffset = 0;        // shift view up as tower grows
+let targetCameraOffset = 0;
+
+let score = 0;
+let perfectCount = 0;
+let attempts = 1;
+let gameState = 'start'; // 'start' | 'playing' | 'over'
+
+/* Animation timing */
+let lastFrame = 0;
+const PALLET_HEIGHT = 24; // px on screen
+const BASE_WIDTH_RATIO = 0.55; // base pallet width / canvas width
+const PALLET_DEPTH = 16; // visual 3D depth offset
+
+/* Difficulty curve */
+function getSwingSpeed(level) {
+  // base 2.0 px/frame at 60fps, +0.15 per pallet, cap at 6
+  return Math.min(2.2 + level * 0.18, 6);
+}
+function getStartY() {
+  return 60; // where swinging pallet hovers (canvas coords)
+}
+
+/* ============================================================
+   RESIZE
+   ============================================================ */
+function resize() {
+  const rect = canvas.getBoundingClientRect();
+  W = rect.width;
+  H = rect.height;
+  canvas.width = W * window.devicePixelRatio;
+  canvas.height = H * window.devicePixelRatio;
+  ctx.setTransform(window.devicePixelRatio, 0, 0, window.devicePixelRatio, 0, 0);
+}
+window.addEventListener('resize', () => { resize(); });
+
+/* ============================================================
+   GAME INIT
+   ============================================================ */
+function startGame() {
+  document.getElementById('start-screen').classList.add('hidden');
+  document.getElementById('result-overlay').classList.remove('show');
+  document.getElementById('score-overlay').style.display = 'flex';
+  document.getElementById('tap-prompt').classList.remove('hidden');
+  document.getElementById('leadgen').classList.remove('show');
+
+  resize();
+
+  // Reset state
+  stack = [];
+  fallingChunks = [];
+  collapsingStack = false;
+  cameraOffset = 0;
+  targetCameraOffset = 0;
+  score = 0;
+  perfectCount = 0;
+  gameState = 'playing';
+
+  // Place base pallet
+  const baseW = W * BASE_WIDTH_RATIO;
+  const baseX = (W - baseW) / 2;
+  const baseY = H - 60; // floor offset
+  stack.push({
+    x: baseX,
+    width: baseW,
+    color: '#3f6db0',
+    y: baseY,
+    isBase: true,
+  });
+
+  // Spawn first swinging pallet
+  spawnSwingingPallet();
+
+  updateHUD();
+  if (!lastFrame) {
+    lastFrame = performance.now();
+    requestAnimationFrame(loop);
+  }
+}
+
+function spawnSwingingPallet() {
+  const top = stack[stack.length - 1];
+  swingingPallet = {
+    x: 0,
+    width: top.width, // matches top of tower — overhang chops shrink it
+    color: COLORS[stack.length % COLORS.length],
+    dir: 1,
+    speed: getSwingSpeed(stack.length - 1),
+    y: getStartY(),
+  };
+}
+
+/* ============================================================
+   MAIN LOOP
+   ============================================================ */
+function loop(now) {
+  const dt = Math.min(50, now - lastFrame); // cap dt to avoid jumps
+  lastFrame = now;
+
+  update(dt);
+  draw();
+
+  requestAnimationFrame(loop);
+}
+
+function update(dt) {
+  const dtScale = dt / 16.67; // normalize to 60fps frames
+
+  // Smooth camera follow
+  cameraOffset += (targetCameraOffset - cameraOffset) * 0.15 * dtScale;
+
+  if (gameState === 'playing' && swingingPallet) {
+    // Move swinging pallet left/right
+    swingingPallet.x += swingingPallet.dir * swingingPallet.speed * dtScale;
+    if (swingingPallet.x + swingingPallet.width >= W - 8) {
+      swingingPallet.x = W - 8 - swingingPallet.width;
+      swingingPallet.dir = -1;
+    } else if (swingingPallet.x <= 8) {
+      swingingPallet.x = 8;
+      swingingPallet.dir = 1;
+    }
+  }
+
+  // Update falling chunks (gravity + rotation)
+  for (let i = fallingChunks.length - 1; i >= 0; i--) {
+    const c = fallingChunks[i];
+    c.vy += 0.45 * dtScale; // gravity
+    c.x += c.vx * dtScale;
+    c.y += c.vy * dtScale;
+    c.rot += c.rotSpeed * dtScale;
+    if (c.y > H + cameraOffset + 200) {
+      fallingChunks.splice(i, 1);
+    }
+  }
+
+  // If collapsing, no more swinging; eventually trigger game over screen
+  if (collapsingStack) {
+    collapseTimer -= dt;
+    if (collapseTimer <= 0 && !endTriggered) {
+      endTriggered = true;
+      showResult();
+    }
+  }
+}
+
+let collapseTimer = 0;
+let endTriggered = false;
+
+/* ============================================================
+   INPUT — single tap drops the pallet
+   ============================================================ */
+function handleTap() {
+  if (gameState !== 'playing' || !swingingPallet) return;
+  document.getElementById('tap-prompt').classList.add('hidden');
+
+  const top = stack[stack.length - 1];
+  const sp = swingingPallet;
+
+  // Calculate overlap with top of tower
+  const overlapLeft = Math.max(sp.x, top.x);
+  const overlapRight = Math.min(sp.x + sp.width, top.x + top.width);
+  const overlap = overlapRight - overlapLeft;
+
+  if (overlap <= 4) {
+    // Total miss — pallet falls, tower collapses
+    const dropY = top.y - PALLET_HEIGHT - 4;
+    addFallingChunk(sp.x, dropY, sp.width, sp.color);
+    triggerCollapse();
+    return;
+  }
+
+  // Check "perfect" stack — within ~5% of top width tolerance
+  const misalignment = Math.abs((sp.x + sp.width / 2) - (top.x + top.width / 2));
+  const isPerfect = misalignment < Math.max(4, sp.width * 0.025);
+
+  if (isPerfect) {
+    // Snap to perfect alignment
+    sp.x = top.x;
+    sp.width = top.width;
+    perfectCount++;
+  } else {
+    // Chop overhanging parts
+    const oldX = sp.x;
+    const oldW = sp.width;
+
+    if (sp.x < top.x) {
+      // overhang on left
+      const chopW = top.x - sp.x;
+      addFallingChunk(sp.x, top.y - PALLET_HEIGHT - 4, chopW, sp.color);
+      sp.x = top.x;
+      sp.width = oldW - chopW;
+    }
+    if (oldX + oldW > top.x + top.width) {
+      // overhang on right
+      const chopW = (oldX + oldW) - (top.x + top.width);
+      addFallingChunk(top.x + top.width, top.y - PALLET_HEIGHT - 4, chopW, sp.color);
+      sp.width -= chopW;
+    }
+  }
+
+  // Place pallet onto tower
+  const newY = top.y - PALLET_HEIGHT - 2;
+  stack.push({
+    x: sp.x,
+    width: sp.width,
+    color: sp.color,
+    y: newY,
+    isBase: false,
+  });
+  score = stack.length - 1;
+  updateHUD();
+
+  // Shift camera up if tower gets tall
+  if (newY < cameraOffset + H * 0.35) {
+    targetCameraOffset = newY - H * 0.35;
+  }
+
+  // Spawn next pallet
+  spawnSwingingPallet();
+}
+
+canvas.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  handleTap();
+});
+
+function addFallingChunk(x, y, width, color) {
+  const dir = (x + width / 2) > W / 2 ? 1 : -1;
+  fallingChunks.push({
+    x, y, width, color,
+    vx: dir * (1 + Math.random() * 2),
+    vy: -2 - Math.random() * 2,
+    rot: 0,
+    rotSpeed: dir * (0.04 + Math.random() * 0.06),
+  });
+}
+
+function triggerCollapse() {
+  collapsingStack = true;
+  collapseTimer = 1400;
+  endTriggered = false;
+
+  // Convert all pallets in stack (except base) into falling chunks with slight delay illusion
+  for (let i = stack.length - 1; i >= 1; i--) {
+    const p = stack[i];
+    const dir = Math.random() < 0.5 ? -1 : 1;
+    fallingChunks.push({
+      x: p.x,
+      y: p.y,
+      width: p.width,
+      color: p.color,
+      vx: dir * (0.5 + Math.random() * 2.5),
+      vy: -1 - Math.random() * 3,
+      rot: 0,
+      rotSpeed: dir * (0.02 + Math.random() * 0.08),
+    });
+  }
+  // Keep only base in stack
+  stack = stack.slice(0, 1);
+  swingingPallet = null;
+  gameState = 'over';
+}
+
+/* ============================================================
+   DRAW
+   ============================================================ */
+function draw() {
+  ctx.clearRect(0, 0, W, H);
+
+  // Subtle warehouse ground grid (parallax-like)
+  ctx.save();
+  ctx.translate(0, -cameraOffset);
+
+  // Ground line
+  const groundY = H - 20;
+  ctx.strokeStyle = 'rgba(76,133,217,0.25)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(0, groundY);
+  ctx.lineTo(W, groundY);
+  ctx.stroke();
+
+  // Vertical guide-lines (suggesting industrial backdrop)
+  ctx.strokeStyle = 'rgba(76,133,217,0.05)';
+  for (let i = 1; i < 6; i++) {
+    ctx.beginPath();
+    ctx.moveTo((W / 6) * i, 0);
+    ctx.lineTo((W / 6) * i, H * 3);
+    ctx.stroke();
+  }
+
+  // Floor hatching
+  ctx.strokeStyle = 'rgba(98,98,98,0.15)';
+  for (let i = -20; i < W + 20; i += 18) {
+    ctx.beginPath();
+    ctx.moveTo(i, groundY);
+    ctx.lineTo(i + 8, groundY + 8);
+    ctx.stroke();
+  }
+
+  // Stack
+  stack.forEach(p => drawPallet(p.x, p.y, p.width, p.color, p.isBase));
+
+  // Falling chunks
+  fallingChunks.forEach(c => {
+    ctx.save();
+    ctx.translate(c.x + c.width / 2, c.y + PALLET_HEIGHT / 2);
+    ctx.rotate(c.rot);
+    drawPallet(-c.width / 2, -PALLET_HEIGHT / 2, c.width, c.color, false, true);
+    ctx.restore();
+  });
+
+  // Swinging pallet at top + indicator line
+  if (swingingPallet && gameState === 'playing') {
+    // Forklift fork / indicator
+    ctx.strokeStyle = 'rgba(76,133,217,0.4)';
+    ctx.setLineDash([3, 4]);
+    ctx.beginPath();
+    ctx.moveTo(swingingPallet.x + swingingPallet.width / 2, swingingPallet.y - 20);
+    ctx.lineTo(swingingPallet.x + swingingPallet.width / 2, swingingPallet.y + PALLET_HEIGHT);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    drawPallet(swingingPallet.x, swingingPallet.y, swingingPallet.width, swingingPallet.color, false);
+  }
+
+  ctx.restore();
+
+  // Warning indicator when tower is tall (sells the Regalprüfung pitch)
+  if (gameState === 'playing' && stack.length >= 8) {
+    const wobble = Math.sin(performance.now() / 200) * 2;
+    ctx.save();
+    ctx.translate(W / 2 + wobble, 110);
+    ctx.fillStyle = 'rgba(224,160,82,0.15)';
+    ctx.fillRect(-90, -16, 180, 32);
+    ctx.strokeStyle = 'var(--warn)';
+    ctx.strokeStyle = '#e0a052';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(-90, -16, 180, 32);
+    ctx.fillStyle = '#e0a052';
+    ctx.font = '700 11px "Roboto Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('⚠ STATIK WACKELT', 0, 0);
+    ctx.restore();
+  }
+}
+
+function drawPallet(x, y, width, color, isBase, isFalling) {
+  // 3D-ish pallet: front face + side hint
+  const h = PALLET_HEIGHT;
+
+  // Side depth indicator (right side slightly darker)
+  ctx.fillStyle = darken(color, 0.4);
+  ctx.beginPath();
+  ctx.moveTo(x + width, y);
+  ctx.lineTo(x + width + PALLET_DEPTH * 0.4, y - PALLET_DEPTH * 0.4);
+  ctx.lineTo(x + width + PALLET_DEPTH * 0.4, y + h - PALLET_DEPTH * 0.4);
+  ctx.lineTo(x + width, y + h);
+  ctx.closePath();
+  ctx.fill();
+
+  // Top edge depth
+  ctx.fillStyle = darken(color, 0.2);
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  ctx.lineTo(x + PALLET_DEPTH * 0.4, y - PALLET_DEPTH * 0.4);
+  ctx.lineTo(x + width + PALLET_DEPTH * 0.4, y - PALLET_DEPTH * 0.4);
+  ctx.lineTo(x + width, y);
+  ctx.closePath();
+  ctx.fill();
+
+  // Front face
+  ctx.fillStyle = color;
+  ctx.fillRect(x, y, width, h);
+
+  // Pallet planks (horizontal stripes for visual)
+  ctx.strokeStyle = darken(color, 0.3);
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(x, y + h * 0.35);
+  ctx.lineTo(x + width, y + h * 0.35);
+  ctx.moveTo(x, y + h * 0.65);
+  ctx.lineTo(x + width, y + h * 0.65);
+  ctx.stroke();
+
+  // Vertical accents
+  const plankCount = Math.max(2, Math.floor(width / 30));
+  ctx.strokeStyle = darken(color, 0.25);
+  for (let i = 1; i < plankCount; i++) {
+    const px = x + (width / plankCount) * i;
+    ctx.beginPath();
+    ctx.moveTo(px, y);
+    ctx.lineTo(px, y + h);
+    ctx.stroke();
+  }
+
+  // Highlight stroke
+  ctx.strokeStyle = lighten(color, 0.2);
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(x + 0.5, y + 0.5, width - 1, h - 1);
+}
+
+function darken(hex, amount) {
+  const c = hexToRgb(hex);
+  return `rgb(${Math.round(c.r * (1 - amount))},${Math.round(c.g * (1 - amount))},${Math.round(c.b * (1 - amount))})`;
+}
+function lighten(hex, amount) {
+  const c = hexToRgb(hex);
+  return `rgb(${Math.round(c.r + (255 - c.r) * amount)},${Math.round(c.g + (255 - c.g) * amount)},${Math.round(c.b + (255 - c.b) * amount)})`;
+}
+function hexToRgb(hex) {
+  const m = hex.replace('#','');
+  return {
+    r: parseInt(m.substring(0,2), 16),
+    g: parseInt(m.substring(2,4), 16),
+    b: parseInt(m.substring(4,6), 16),
+  };
+}
+
+/* ============================================================
+   HUD + END
+   ============================================================ */
+function updateHUD() {
+  document.getElementById('hud-height').textContent = score;
+  document.getElementById('hud-perfect').textContent = perfectCount;
+}
+
+function showResult() {
+  document.getElementById('score-overlay').style.display = 'none';
+
+  const r = document.getElementById('result-overlay');
+  document.getElementById('result-height').textContent = score;
+
+  let title, text, badge, badgeClass;
+  if (score >= 15) {
+    badge = 'Realität-Check'; badgeClass = 'win';
+    title = 'Schluss mit Jonglieren.';
+    text = `Krass gestapelt — ${score} Paletten. Aber Hand aufs Herz: So willst du dein echtes Lager nicht betreiben.`;
+  } else if (score >= 8) {
+    badge = 'Realität-Check'; badgeClass = 'win';
+    title = 'Schluss mit Jonglieren.';
+    text = `${score} Paletten ohne Kippen — geht so. Und genau das ist der Punkt: Lager sollte nie „geht so" sein.`;
+  } else if (score >= 3) {
+    badge = 'Realität-Check'; badgeClass = 'fail';
+    title = 'Schluss mit Jonglieren.';
+    text = `Nach ${score} Paletten ist alles umgekippt. So fühlt sich Lagerlogistik ohne Plan an — ständig wackelt was.`;
+  } else {
+    badge = 'Realität-Check'; badgeClass = 'fail';
+    title = 'Schluss mit Jonglieren.';
+    text = `Ohne System wird's nichts. In einem richtig geplanten Lager wackelt nichts — und niemand tippt im richtigen Moment.`;
+  }
+
+  const badgeEl = document.getElementById('result-badge');
+  badgeEl.textContent = badge;
+  badgeEl.className = 'badge ' + badgeClass;
+  document.getElementById('result-title').textContent = title;
+  document.getElementById('result-text').textContent = text;
+  r.classList.add('show');
+
+  // Update lead section
+  document.getElementById('r-height').textContent = score;
+  document.getElementById('r-perfect').textContent = perfectCount;
+  document.getElementById('r-attempts').textContent = attempts;
+
+  // Tailor lead-section title to score
+  const titleEl = document.getElementById('leadgen-title');
+  const leadEl = document.getElementById('leadgen-lead');
+  if (score >= 15) {
+    titleEl.innerHTML = 'In einem gut geplanten Lager <span>wird nicht jongliert.</span>';
+    leadEl.textContent = 'Klar — du hast 15+ Paletten geschafft. Im Spiel. In echten Lagern ist Stapeln kein Geschicklichkeitstest, sondern Planung: 3D-Layout, geprüfte Statik, fachgerechte Montage. Schick uns deine Eckdaten — Angebot in 24 Stunden.';
+  } else if (score >= 8) {
+    titleEl.innerHTML = 'In einem gut geplanten Lager <span>wird nicht jongliert.</span>';
+    leadEl.textContent = 'Im Spiel kannst du nochmal probieren. Im echten Lager nicht. Keine wackeligen Türme, kein Hoffen — strukturiert, sicher, ohne Umwege. Wir planen in 3D, prüfen nach DIN EN 15635 und montieren bundesweit. Angebot in 24 Stunden.';
+  } else {
+    titleEl.innerHTML = 'In einem gut geplanten Lager <span>wird nicht jongliert.</span>';
+    leadEl.textContent = 'Keine schwingenden Paletten. Kein Hoffen, dass es passt. Kein Wackel-Turm, der jeden Moment kippen kann. Strukturiert. Sicher. Ohne Umwege. Wir planen dein Lager in 3D, montieren bundesweit und prüfen nach DIN EN 15635. Angebot in 24 Stunden.';
+  }
+}
+
+/* ============================================================
+   BUTTON BINDINGS
+   ============================================================ */
+document.getElementById('btn-start').addEventListener('click', e => {
+  e.stopPropagation();
+  startGame();
+});
+document.getElementById('btn-retry').addEventListener('click', e => {
+  e.stopPropagation();
+  attempts++;
+  startGame();
+});
+document.getElementById('btn-leadgen').addEventListener('click', e => {
+  e.stopPropagation();
+  document.getElementById('result-overlay').classList.remove('show');
+  document.getElementById('leadgen').classList.add('show');
+  document.getElementById('leadgen').scrollIntoView({ behavior:'smooth' });
+});
+
+/* ============================================================
+   LEAD FORM
+   ============================================================ */
+document.getElementById('lead-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const btn = document.getElementById('submit-btn');
+  const err = document.getElementById('form-err');
+  err.classList.remove('show');
+  btn.disabled = true;
+  btn.textContent = 'Wird gesendet…';
+
+  const payload = {
+    name: document.getElementById('f-name').value,
+    email: document.getElementById('f-email').value,
+    phone: document.getElementById('f-phone').value,
+    sqm: document.getElementById('f-sqm').value,
+    branche: document.getElementById('f-type').value,
+    game: 'stack-the-pallets',
+    score: score,
+    perfect_stacks: perfectCount,
+    attempts: attempts,
+    source: 'mehr-platz-im-lager.de',
+    submitted_at: new Date().toISOString(),
+    user_agent: navigator.userAgent,
+  };
+
+  try {
+    if (WEBHOOK_URL) {
+      const res = await fetch(WEBHOOK_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+    } else {
+      console.log('[lead-form] WEBHOOK_URL is empty. Would have sent:', payload);
+      await new Promise(r => setTimeout(r, 600));
+    }
+    document.getElementById('lead-form').style.display = 'none';
+    document.getElementById('success').classList.add('show');
+  } catch (e) {
+    console.error(e);
+    err.classList.add('show');
+    btn.disabled = false;
+    btn.textContent = 'Mein 3D-Konzept in 24h anfordern';
+  }
+});
+
+/* ----- INIT ----- */
+setTimeout(resize, 50);
+</script>
+
+</body>
+</html>
